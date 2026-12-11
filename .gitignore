@@ -1,0 +1,16 @@
+# Local tooling (browser driver used to play the table for screenshots).
+tools/node_modules/
+tools/package-lock.json
+.tools/
+# Local tooling (browser driver used to play the table for screenshots).
+tools/node_modules/
+tools/package-lock.json
+.tools/
+# Scratch captures that were not selected for the entry.
+shots-work/
+*.log
+# The unpacked competition kit and a local main.ts run's output.
+best-pinball-game-20261208-1600-kit/
+kit.tar.gz
+out/
+out2/

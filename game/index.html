@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Alibi — Crime Scene Pinball</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --u: 1vw;
+    --ink: #07090b;
+    --paper: #e8dfc9;
+    --paper-dim: #b9ae94;
+    --gold: #d8b552;
+    --blood: #c0392f;
+    --teal: #57a89c;
+    --panel: rgba(7, 10, 12, 0.66);
+    --panel-solid: rgba(7, 9, 11, 0.94);
+    --mono: "Consolas", "SF Mono", "Menlo", monospace;
+    --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070a; }
+  body { font-family: var(--serif); color: var(--paper); user-select: none; }
+  #table { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 46% 54%, rgba(0,0,0,0) 42%, rgba(0,0,0,0.42) 100%);
+  }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: none; }
+
+  /* ---------- top bar: score, rival, rank ---------- */
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 9.4%;
+    display: flex; align-items: center; gap: 2.4%;
+    padding: 0 1.8%;
+    background: linear-gradient(180deg, rgba(4,6,8,0.95) 0%, rgba(4,6,8,0.82) 62%, rgba(4,6,8,0) 100%);
+    border-bottom: 1px solid rgba(216, 181, 82, 0.16);
+  }
+  #brand { display: flex; flex-direction: column; line-height: 1; }
+  #brand b { font-size: calc(var(--u) * 2.15); letter-spacing: 0.32em; color: var(--gold); }
+  #case-no { font-family: var(--mono); font-size: calc(var(--u) * 0.95); letter-spacing: 0.22em; color: var(--paper-dim); margin-top: 0.5vh; }
+  #score-block { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; line-height: 0.95; }
+  #score-label { font-family: var(--mono); font-size: calc(var(--u) * 0.95); letter-spacing: 0.3em; color: var(--paper-dim); }
+  #score { font-family: var(--mono); font-size: calc(var(--u) * 2.85); font-weight: 700; color: #f6efdc; text-shadow: 0 0 calc(var(--u) * 1.2) rgba(216,181,82,0.45); }
+  #rival-block, #rank-block { display: flex; flex-direction: column; line-height: 1.15; }
+  #rival-block span, #rank-block span { font-family: var(--mono); font-size: calc(var(--u) * 0.78); letter-spacing: 0.2em; color: var(--paper-dim); }
+  #rival-name { font-size: calc(var(--u) * 1.15); letter-spacing: 0.06em; color: #e7dcc0; }
+  #rival-score { font-family: var(--mono); font-size: calc(var(--u) * 1.35); color: var(--gold); }
+  #rank { font-family: var(--mono); font-size: calc(var(--u) * 1.35); color: #f6efdc; }
+  #rank-title { font-size: calc(var(--u) * 0.85); font-style: normal; letter-spacing: 0.12em; color: var(--teal); }
+
+  /* ---------- headline decision ---------- */
+  #headline {
+    position: absolute; top: 9.4%; left: 0; right: 0; height: 5.2%; margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--u) * 1.28); letter-spacing: 0.02em; color: #f2e8cf;
+    background: linear-gradient(180deg, rgba(6,8,10,0.9), rgba(6,8,10,0.62));
+    border-top: 1px solid rgba(216,181,82,0.2);
+    border-bottom: 1px solid rgba(216,181,82,0.2);
+    padding: 0 1.6%; text-align: center;
+  }
+  #headline em { font-style: normal; color: var(--gold); }
+  #headline b { color: var(--blood); font-weight: 700; }
+
+  /* ---------- suspects (numbered, priced) ---------- */
+  #suspects {
+    position: absolute; top: 15.6%; right: 1.2%; width: 27.5%;
+    display: flex; flex-direction: column; gap: 0.9vh;
+  }
+  .suspect {
+    pointer-events: auto; cursor: pointer;
+    position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 0.8vw;
+    padding: 1.05vh 0.85vw 1vh 0.85vw; border-left: 3px solid var(--sc, var(--gold));
+    background: var(--panel);
+    backdrop-filter: blur(4px) saturate(0.85);
+    box-shadow: 0 0.4vh 1.2vh rgba(0,0,0,0.5);
+  }
+  .suspect.lit { background: rgba(14,19,22,0.9); box-shadow: 0 0 1.4vw rgba(216,181,82,0.18); }
+  .sus-key {
+    position: absolute; left: -0.55vw; top: 50%; transform: translate(-50%, -50%);
+    width: 1.55vw; height: 1.55vw; border-radius: 50%;
+    background: var(--sc); color: #0a0c0e; font-family: var(--mono); font-weight: 700;
+    font-size: calc(var(--u) * 0.85); display: flex; align-items: center; justify-content: center;
+  }
+  .sus-name { font-size: calc(var(--u) * 1.12); letter-spacing: 0.05em; color: #f3ead3; line-height: 1.05; }
+  .sus-role { font-family: var(--mono); font-size: calc(var(--u) * 0.72); letter-spacing: 0.14em; color: var(--paper-dim); margin-top: 0.25vh; }
+  .sus-odds { font-family: var(--mono); font-size: calc(var(--u) * 1.5); font-weight: 700; color: var(--sc); text-align: right; line-height: 1; }
+  .sus-odds small { display: block; font-size: calc(var(--u) * 0.62); letter-spacing: 0.14em; color: var(--paper-dim); font-weight: 400; }
+  .sus-evidence { font-family: var(--mono); font-size: calc(var(--u) * 0.72); letter-spacing: 0.1em; color: var(--paper-dim); grid-column: 1 / 2; margin-top: 0.45vh; }
+  .sus-evidence i { font-style: normal; color: var(--sc); letter-spacing: 0.18em; }
+  .sus-price { grid-column: 1 / 3; display: flex; justify-content: space-between; gap: 0.6vw; margin-top: 0.45vh; padding-top: 0.35vh; border-top: 1px solid rgba(232,223,201,0.12); font-family: var(--mono); font-size: calc(var(--u) * 0.74); }
+  .sus-pay { color: var(--gold); }
+  .sus-loss { color: #e07c72; }
+
+  /* ---------- evidence / testimony panel ---------- */
+  #evidence {
+    position: absolute; top: 15.6%; left: 1.2%; width: 23.5%;
+    padding: 1.3vh 1vw; background: var(--panel); backdrop-filter: blur(4px) saturate(0.85); border-top: 2px solid var(--gold);
+    box-shadow: 0 0.4vh 1.2vh rgba(0,0,0,0.5);
+  }
+  #evidence h2 { margin: 0; font-family: var(--mono); font-size: calc(var(--u) * 0.82); letter-spacing: 0.24em; color: var(--paper-dim); font-weight: 400; }
+  #clue-pips { display: flex; gap: 0.45vw; margin: 0.9vh 0 0.5vh; }
+  .pip { flex: 1; height: 1.5vh; background: rgba(232,223,201,0.1); border: 1px solid rgba(232,223,201,0.22); }
+  .pip.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0.8vw rgba(216,181,82,0.55); }
+  #clue-count { font-family: var(--mono); font-size: calc(var(--u) * 1.55); color: #f6efdc; }
+  #clue-count small { font-size: calc(var(--u) * 0.8); color: var(--paper-dim); letter-spacing: 0.16em; }
+  #drain-line { font-family: var(--mono); font-size: calc(var(--u) * 0.82); letter-spacing: 0.06em; color: #e07c72; margin-top: 0.7vh; line-height: 1.35; }
+  #testimony { margin-top: 1vh; padding-top: 0.8vh; border-top: 1px solid rgba(232,223,201,0.14); font-family: var(--mono); font-size: calc(var(--u) * 0.78); letter-spacing: 0.1em; color: var(--paper-dim); line-height: 1.7; }
+  #testimony b { color: var(--teal); font-weight: 700; }
+
+  /* ---------- ledger ---------- */
+  #ledger {
+    position: absolute; left: 1.2%; bottom: 7.2%; width: 30%;
+    background: var(--panel); backdrop-filter: blur(4px) saturate(0.85); border-left: 2px solid var(--blood);
+    padding: 0.9vh 0.9vw;
+  }
+  #ledger h2 { margin: 0 0 0.5vh; font-family: var(--mono); font-size: calc(var(--u) * 0.78); letter-spacing: 0.24em; color: var(--paper-dim); font-weight: 400; }
+  #ledger-list { display: flex; flex-direction: column; gap: 0.45vh; }
+  .ledger-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6vw; font-family: var(--mono); font-size: calc(var(--u) * 0.76); letter-spacing: 0.06em; }
+  .ledger-row .who { color: #e7dcc0; }
+  .ledger-row .how { color: var(--paper-dim); }
+  .ledger-row .dmg { text-align: right; }
+  .ledger-row.right .how, .ledger-row.right .dmg { color: var(--gold); }
+  .ledger-row.wrong .how, .ledger-row.wrong .dmg { color: #e07c72; }
+
+  /* ---------- banners ---------- */
+  #toast {
+    position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%);
+    font-family: var(--mono); font-size: calc(var(--u) * 1.5); letter-spacing: 0.16em;
+    color: #f6efdc; background: rgba(6,8,10,0.78); border-left: 3px solid var(--teal);
+    padding: 0.8vh 1.4vw; opacity: 0; transition: opacity 160ms linear; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+  #verdict {
+    position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+    display: none; flex-direction: column; align-items: center; gap: 0.6vh;
+    padding: 2vh 3vw; min-width: 44%; text-align: center;
+    background: rgba(5,7,9,0.9); border: 1px solid rgba(216,181,82,0.4);
+    box-shadow: 0 0 4vw rgba(0,0,0,0.9);
+  }
+  #verdict.show { display: flex; }
+  #verdict.wrong { border-color: rgba(192,57,47,0.8); }
+  #verdict-title { font-size: calc(var(--u) * 2.5); letter-spacing: 0.12em; color: var(--gold); }
+  #verdict.wrong #verdict-title { color: #e2604f; }
+  #verdict-sub { font-family: var(--mono); font-size: calc(var(--u) * 1.05); letter-spacing: 0.14em; color: #efe6d2; }
+  #verdict-cost { font-family: var(--mono); font-size: calc(var(--u) * 0.92); letter-spacing: 0.1em; color: #e07c72; }
+
+  /* ---------- footer spec strip ---------- */
+  #spec-strip {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 5.6%;
+    display: flex; align-items: center; justify-content: space-between; gap: 1vw;
+    padding: 0 1.6%; font-family: var(--mono); font-size: calc(var(--u) * 0.82);
+    letter-spacing: 0.1em; color: var(--paper-dim);
+    background: linear-gradient(0deg, rgba(4,6,8,0.96), rgba(4,6,8,0.7));
+    border-top: 1px solid rgba(216,181,82,0.22);
+  }
+  #spec-strip b { color: var(--gold); font-weight: 700; }
+  #spec-strip span { white-space: nowrap; }
+
+  /* ---------- title & game over ---------- */
+  #gameover {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 56%; padding: 4vh 3vw; text-align: center;
+    background: rgba(5,7,9,0.9); border: 1px solid rgba(216,181,82,0.35);
+    box-shadow: 0 0 6vw rgba(0,0,0,0.95);
+  }
+
+  /* The cover: the title stands in the left column so the machine stays on show. */
+  #title-card {
+    position: absolute; left: 2.1%; top: 12.4%; width: 23.5%;
+    padding-left: 0.9vw; border-left: 2px solid rgba(216,181,82,0.45);
+    text-align: left;
+    background: linear-gradient(90deg, rgba(4,6,8,0.88), rgba(4,6,8,0.55) 78%, rgba(4,6,8,0));
+    box-shadow: -1.4vw 0 3vw rgba(4,6,8,0.8);
+  }
+  #title-card h1 {
+    margin: 0; font-size: calc(var(--u) * 4.3); line-height: 0.92; letter-spacing: 0.14em;
+    color: var(--gold); text-shadow: 0 0 2.4vw rgba(216,181,82,0.28);
+  }
+  #title-card h1 span { display: block; margin-left: 1.25em; color: #f2e7cd; }
+  #title-card .sub { font-family: var(--mono); font-size: calc(var(--u) * 0.95); letter-spacing: 0.2em; color: var(--paper-dim); margin-top: 1.6vh; }
+  #title-card .pitch { font-size: calc(var(--u) * 1.12); line-height: 1.5; color: #efe6d2; margin: 2.2vh 0; }
+  #title-card .start {
+    font-family: var(--mono); font-size: calc(var(--u) * 1.0); letter-spacing: 0.14em;
+    color: #0a0c0e; background: var(--gold); padding: 1.05vh 1.1vw; display: inline-block;
+    box-shadow: 0 0 2.2vw rgba(216,181,82,0.35);
+  }
+  #title-card .keys { font-family: var(--mono); font-size: calc(var(--u) * 0.76); color: var(--paper-dim); margin-top: 1.8vh; letter-spacing: 0.05em; line-height: 1.8; }
+  #gameover h1 { margin: 0 0 1vh; font-size: calc(var(--u) * 3.1); letter-spacing: 0.2em; color: var(--blood); }
+  #final-score { font-family: var(--mono); font-size: calc(var(--u) * 2.6); color: #f6efdc; }
+  #final-rank { font-family: var(--mono); font-size: calc(var(--u) * 1.1); letter-spacing: 0.14em; color: var(--teal); margin-top: 1vh; }
+  .hidden { display: none !important; }
+
+  /* ---------- rules card ---------- */
+  #rules {
+    position: absolute; left: 11%; right: 11%; top: 10.5%; bottom: auto;
+    background: linear-gradient(160deg, #ece2c8, #ded1b0);
+    color: #17140f; padding: 2.4vh 2.6vw 2vh; box-shadow: 0 0 5vw rgba(0,0,0,0.85);
+    border: 1px solid #b8a882; border-top: 3px solid #8c1f18;
+  }
+  #rules h1 { margin: 0; font-size: calc(var(--u) * 2.7); letter-spacing: 0.16em; }
+  #rules .rule-sub { font-family: var(--mono); font-size: calc(var(--u) * 0.88); letter-spacing: 0.16em; color: #6d5f45; margin-top: 0.7vh; }
+  #rules hr { border: none; border-top: 2px solid #17140f; margin: 1.4vh 0; opacity: 0.75; }
+  #rules ol { margin: 0; padding-left: 1.6em; }
+  #rules li { font-size: calc(var(--u) * 1.22); line-height: 1.45; margin-bottom: 1.1vh; }
+  #rules li b { letter-spacing: 0.08em; }
+  #rules .cost { font-family: var(--mono); font-size: calc(var(--u) * 1.02); color: #8c1f18; font-weight: 700; }
+  #rules .gain { font-family: var(--mono); font-size: calc(var(--u) * 1.02); color: #1f5d52; font-weight: 700; }
+  #rules .rule-spec { font-family: var(--mono); font-size: calc(var(--u) * 0.88); letter-spacing: 0.04em; color: #4a4130; margin-top: 1.2vh; line-height: 1.55; }
+  #rules .close { font-family: var(--mono); font-size: calc(var(--u) * 0.9); letter-spacing: 0.16em; color: #6d5f45; margin-top: 0.9vh; }
+</style>
+</head>
+<body>
+<canvas id="table" aria-label="The Alibi: a crime scene pinball table. Testify to gather clues, then accuse a suspect."></canvas>
+<div id="vignette"></div>
+
+<div id="hud">
+  <header id="topbar">
+    <div id="brand"><b>THE ALIBI</b><span id="case-no">CASE 01 · COLD CASE 1987</span></div>
+    <div id="score-block"><span id="score-label">SCORE</span><b id="score">0</b></div>
+    <div id="rival-block"><span>TO BEAT</span><b id="rival-name">DET. MARLOWE</b><b id="rival-score">3,100,000</b></div>
+    <div id="rank-block"><span>RANK</span><b id="rank">12 OF 12</b><em id="rank-title">CADET</em></div>
+  </header>
+
+  <p id="headline">ACCUSE THE KILLER FOR 2,400,000 — A WRONG ACCUSATION COSTS 200,000 AND BURNS ALL 5 CLUES.</p>
+
+  <section id="suspects" aria-label="Suspects">
+    <article class="suspect" data-suspect="0" style="--sc:#e0b64d">
+      <span class="sus-key">1</span>
+      <div><div class="sus-name">VESPER LUNE</div><div class="sus-role">THE UNDERSTUDY</div></div>
+      <div class="sus-odds"><span data-odds>33%</span><small>CERTAIN</small></div>
+      <div class="sus-evidence"><i data-pips>· · · · ·</i> <span data-count>0</span> CLUES</div>
+      <div class="sus-price"><span class="sus-pay">+2,400,000</span><span class="sus-loss">−200,000 · 5 CLUES LOST</span></div>
+    </article>
+    <article class="suspect" data-suspect="1" style="--sc:#6fa8c8">
+      <span class="sus-key">2</span>
+      <div><div class="sus-name">DR. ORSON VALE</div><div class="sus-role">THE CORONER</div></div>
+      <div class="sus-odds"><span data-odds>33%</span><small>CERTAIN</small></div>
+      <div class="sus-evidence"><i data-pips>· · · · ·</i> <span data-count>0</span> CLUES</div>
+      <div class="sus-price"><span class="sus-pay">+1,800,000</span><span class="sus-loss">−200,000 · 5 CLUES LOST</span></div>
+    </article>
+    <article class="suspect" data-suspect="2" style="--sc:#c2554f">
+      <span class="sus-key">3</span>
+      <div><div class="sus-name">TAMSIN RHEE</div><div class="sus-role">THE LANDLADY</div></div>
+      <div class="sus-odds"><span data-odds>33%</span><small>CERTAIN</small></div>
+      <div class="sus-evidence"><i data-pips>· · · · ·</i> <span data-count>0</span> CLUES</div>
+      <div class="sus-price"><span class="sus-pay">+1,200,000</span><span class="sus-loss">−200,000 · 5 CLUES LOST</span></div>
+    </article>
+  </section>
+
+  <section id="evidence">
+    <h2>THE CASE · EVIDENCE</h2>
+    <div id="clue-pips"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+    <div id="clue-count"><span id="clue-n">0</span> <small>/ 5 CLUES</small></div>
+    <div id="drain-line">DRAIN LOSES 0 CLUES IN PROGRESS</div>
+    <div id="testimony">BALL <b id="ball-no">1</b> OF <b>3</b><br>INTERROGATION <b id="testimony-tick">0/3</b></div>
+  </section>
+
+  <section id="ledger">
+    <h2>ACCUSATION LEDGER</h2>
+    <div id="ledger-list"><div class="ledger-row"><span class="who">—</span><span class="how">NO ACCUSATIONS YET</span><span class="dmg">0</span></div></div>
+  </section>
+
+  <div id="toast"></div>
+  <div id="verdict">
+    <div id="verdict-title">WRONG ACCUSATION</div>
+    <div id="verdict-sub">DR. ORSON VALE WALKS FREE</div>
+    <div id="verdict-cost">−200,000 · ALL 5 CLUES BURNED</div>
+  </div>
+
+  <footer id="spec-strip">
+    <span><b>60 HZ</b> FIXED PHYSICS</span>
+    <span><b>2</b> FLIPPERS</span>
+    <span><b>2</b> RAMPS · <b>5</b> HYPOTHESES</span>
+    <span><b>5</b> CLUES PER CASE</span>
+    <span><b>3</b> SUSPECTS</span>
+    <span>JACKPOT <b>2,400,000</b></span>
+    <span>WIZARD: <b>FULL CONFESSION</b></span>
+    <span><b>H</b> RULES · <b>M</b> MUSIC</span>
+  </footer>
+
+  <div id="title-card">
+    <h1>THE<span>ALIBI</span></h1>
+    <div class="sub">A CRIME SCENE PINBALL CASE</div>
+    <p class="pitch">Every shot is testimony. Strike a lit hypothesis for a clue, then accuse the suspect the evidence points at.</p>
+    <div class="start">PRESS SPACE TO OPEN THE CASE</div>
+    <div class="keys">Z / LEFT-CLICK: LEFT FLIPPER<br>/ / RIGHT-CLICK: RIGHT FLIPPER<br>HOLD SPACE: PLUNGER<br>1 2 3 / CLICK A CARD: ACCUSE<br>H: RULES &nbsp;·&nbsp; M: MUSIC</div>
+  </div>
+
+  <div id="gameover" class="hidden">
+    <h1>CASE CLOSED</h1>
+    <div id="final-score">0</div>
+    <div id="final-rank">RANK —</div>
+    <div class="keys">PRESS SPACE FOR A NEW CASE</div>
+  </div>
+
+  <div id="rules" class="hidden">
+    <h1>THE ALIBI — RULES CARD</h1>
+    <div class="rule-sub">EVERY SHOT IS TESTIMONY · A WRONG ACCUSATION BURNS THE WHOLE CASE</div>
+    <hr>
+    <ol>
+      <li><b>TESTIFY</b> — strike a lit hypothesis plate, finish an evidence ramp, or land 3 interrogation bumper hits.
+        <span class="gain">+1 CLUE · +25,000</span><br>
+        Each clue points at one suspect. Five clues are a <b>FULL CONFESSION</b>: the lab names the killer.</li>
+      <li><b>ACCUSE</b> — press <b>1</b>, <b>2</b> or <b>3</b> (or click a suspect card) to name the killer.
+        <span class="gain">CORRECT +1,200,000 / +1,800,000 / +2,400,000</span><br>
+        <span class="cost">WRONG: −200,000 AND ALL 5 CLUES BURNED</span> — a fresh case opens on the same ball.</li>
+      <li><b>WITHHOLD</b> — accuse nobody and keep playing. The case stays open, but
+        <span class="cost">A DRAIN LOSES THE CLUES IN PROGRESS</span> — 3 clues gathered on that ball, 3 gone.<br>
+        A fresh ball starts the evidence over. Three balls per game, so rebuild before you name anyone.</li>
+    </ol>
+    <hr>
+    <div class="rule-spec">60 HZ FIXED PHYSICS · 2 FLIPPERS · 2 SCORING RAMPS · 5 HYPOTHESIS PLATES · 3 INTERROGATION BUMPERS · 2 SLINGSHOTS · LAUNCH ORBIT · 5-CLUE CASES · 3 SUSPECTS · JACKPOTS 1,200,000 / 1,800,000 / 2,400,000 · WIZARD MODE: FULL CONFESSION · 12-SLEUTH RANK</div>
+    <div class="close">PRESS H TO RETURN TO THE TABLE</div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

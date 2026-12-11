@@ -1,0 +1,22 @@
+[
+  {
+    "name": "1-cover.jpg",
+    "query": "?seed=4242",
+    "note": "Title screen of a real session: the machine, the headline (5 clues / 2,400,000 / 200,000 and all 5 clues), the three suspects, the 12-rank rival ladder at 3,100,000, and the spec strip."
+  },
+  {
+    "name": "2-testimony.jpg",
+    "query": "?seed=4242",
+    "note": "Ball 1 in play after a hypothesis plate: 2 OF 5 CLUES POINT AT VESPER LUNE, the toast names the target, the clue pips and the three certainty percentages are live."
+  },
+  {
+    "name": "3-ledger.jpg",
+    "query": "?seed=4242",
+    "note": "The accusation ledger after a wrong name (-200,000, 2 clues burned) and a confession (+1,800,000): the CASE CLOSED overlay, score 2,066,000, rank 4 of 12."
+  },
+  {
+    "name": "4-rules.jpg",
+    "query": "?seed=4242",
+    "note": "The rules card over a live table: TESTIFY, ACCUSE and WITHHOLD with the exact costs (200,000 and all 5 clues; a drain loses the clues in progress) and the machine spec."
+  }
+]
